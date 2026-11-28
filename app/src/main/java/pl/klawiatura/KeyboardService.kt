@@ -102,8 +102,9 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val u = ui ?: return
-        u.setHeight(resources.displayMetrics.heightPixels * prefs.heightPercent / 100)
+        u.fourRows = prefs.fourRows
         u.showNumbers = prefs.showNumbers
+        u.setHeight(keyboardHeightPx())
         u.enterLabel = enterLabelFor(info)
         u.micActive = dictation.active
         if (!restarting) u.hideClipboard()
@@ -190,6 +191,17 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
         updateAutoShift()
+    }
+
+    /**
+     * Ustawienie wysokości dotyczy układu z 3 rzędami liter (4 rzędy razem z dolnym).
+     * Przy 4 rzędach liter klawiatura rośnie o 1/4, żeby każdy klawisz miał tę samą wysokość.
+     */
+    private fun keyboardHeightPx(): Int {
+        val screen = resources.displayMetrics.heightPixels
+        val rows = if (prefs.fourRows) 5 else 4
+        val px = screen * prefs.heightPercent / 100 * rows / 4
+        return px.coerceAtMost(screen * MAX_TOTAL_PERCENT / 100)
     }
 
     private fun enterLabelFor(info: EditorInfo?): String? {
@@ -361,5 +373,6 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     companion object {
         private const val DOUBLE_TAP_MS = 400L
+        private const val MAX_TOTAL_PERCENT = 85
     }
 }

@@ -73,6 +73,8 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
 
     var showNumbers = false
         set(v) { if (field != v) { field = v; buildKeys() } }
+    var fourRows = true
+        set(v) { if (field != v) { field = v; buildKeys() } }
     var shift = ShiftState.OFF
         set(v) { field = v; refreshKeys() }
     var micActive = false
@@ -107,7 +109,8 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
         hidePopup()
         keysContainer.removeAllViews()
         keyViews.clear()
-        val rows = if (showNumbers) listOf(Layouts.numbers) + Layouts.letters else Layouts.letters
+        val letters = if (fourRows) Layouts.lettersFourRows else Layouts.letters
+        val rows = if (showNumbers) listOf(Layouts.numbers) + letters else letters
         for (row in rows) {
             val rowView = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (key in row) {

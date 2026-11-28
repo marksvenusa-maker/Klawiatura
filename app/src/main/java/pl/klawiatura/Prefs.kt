@@ -32,6 +32,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_NUMBERS, false)
         set(v) = sp.edit().putBoolean(KEY_NUMBERS, v).apply()
 
+    /** Wersja 2 układu: litery w 4 rzędach (domyślnie włączona). */
+    var fourRows: Boolean
+        get() = sp.getBoolean(KEY_FOUR_ROWS, true)
+        set(v) = sp.edit().putBoolean(KEY_FOUR_ROWS, v).apply()
+
     var micPermissionAsked: Boolean
         get() = sp.getBoolean(KEY_MIC_ASKED, false)
         set(v) = sp.edit().putBoolean(KEY_MIC_ASKED, v).apply()
@@ -43,6 +48,7 @@ class Prefs(context: Context) {
         private const val KEY_CLIP_LIMIT = "clip_limit"
         private const val KEY_NUMBERS = "show_numbers"
         private const val KEY_MIC_ASKED = "mic_asked"
+        private const val KEY_FOUR_ROWS = "four_rows"
 
         const val MIN_HEIGHT = 25
         const val MAX_HEIGHT = 70

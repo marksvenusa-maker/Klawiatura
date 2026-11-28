@@ -56,6 +56,7 @@ class SettingsActivity : Activity() {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
 
+        setupLayout()
         setupHeight()
         setupVibration()
         setupClipboard()
@@ -137,12 +138,18 @@ class SettingsActivity : Activity() {
 
     // ----------------------------------------------------------- ustawienia
 
+    private fun setupLayout() {
+        val sw = findViewById<Switch>(R.id.fourRowsSwitch)
+        sw.isChecked = prefs.fourRows
+        sw.setOnCheckedChangeListener { _, checked -> prefs.fourRows = checked }
+    }
+
     private fun setupHeight() {
         val label = findViewById<TextView>(R.id.heightLabel)
         val seek = findViewById<SeekBar>(R.id.heightSeek)
         seek.max = Prefs.MAX_HEIGHT - Prefs.MIN_HEIGHT
         seek.progress = prefs.heightPercent - Prefs.MIN_HEIGHT
-        fun show(v: Int) { label.text = "Wysokość: $v% ekranu (domyślnie ${Prefs.DEFAULT_HEIGHT}%)" }
+        fun show(v: Int) { label.text = "Wysokość klawiszy: $v (domyślnie ${Prefs.DEFAULT_HEIGHT})" }
         show(prefs.heightPercent)
         seek.setOnSeekBarChangeListener(object : SimpleSeek() {
             override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {

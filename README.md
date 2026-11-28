@@ -2,7 +2,7 @@
 
 Własna klawiatura (InputMethodService, Kotlin) dla Androida 8.0 i nowszych:
 
-- **Duże klawisze** QWERTY, polskie znaki pod długim przytrzymaniem
+- **Duże klawisze** QWERTY – domyślnie litery w 4 rzędach po 7 (szersze klawisze; w ustawieniach można wrócić do 3 rzędów), polskie znaki pod długim przytrzymaniem
   (a→ą, c→ć, e→ę, l→ł, n→ń, o→ó, s→ś, z→ż/ź – przesuń palec, by wybrać wariant),
 - rząd cyfr włączany przyciskiem **123**, Shift (dwuklik = Caps Lock), spacja,
   Backspace z powtarzaniem, Enter, kropka i przecinek (przytrzymaj – inne znaki),

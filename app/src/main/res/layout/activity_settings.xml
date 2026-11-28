@@ -26,6 +26,18 @@
         <Button android:id="@+id/btnEnableIme" style="@style/BigButton" android:text="Włącz klawiaturę w ustawieniach systemu" />
         <Button android:id="@+id/btnPickIme" style="@style/BigButton" android:text="Ustaw jako aktywną klawiaturę" />
 
+        <!-- Układ -->
+        <TextView style="@style/SectionTitle" android:text="Układ liter" />
+        <Switch
+            android:id="@+id/fourRowsSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="Litery w 4 rzędach (szersze klawisze)"
+            android:textSize="17sp" />
+        <TextView
+            style="@style/BodyText"
+            android:text="Włączone: 7 liter w rzędzie zamiast 10. Klawisze zachowują tę samą wysokość, więc cała klawiatura jest o 1/4 wyższa." />
+
         <!-- Wygląd -->
         <TextView style="@style/SectionTitle" android:text="Wysokość klawiatury" />
         <TextView android:id="@+id/heightLabel" style="@style/BodyText" />
