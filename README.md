@@ -6,6 +6,8 @@ Własna klawiatura (InputMethodService, Kotlin) dla Androida 8.0 i nowszych:
   (a→ą, c→ć, e→ę, l→ł, n→ń, o→ó, s→ś, z→ż/ź – przesuń palec, by wybrać wariant),
 - rząd cyfr włączany przyciskiem **123**, Shift (dwuklik = Caps Lock), spacja,
   Backspace z powtarzaniem, Enter, kropka i przecinek (przytrzymaj – inne znaki),
+- symbole pod przytrzymaniem liter (żółte w lewym górnym rogu): m = minus, p = plus, r = równa się, x = razy, d = dzielenie, o = procent, k/l = nawiasy, v/b = < >,
+- tryb terminala (znaki jako naciśnięcia klawiszy) dla aplikacji, w których zwykłe wpisywanie nie działa,
 - **schowek** zapisywany w bazie Room (limit 500, ustawialny), przypinanie wpisów,
 - **dyktowanie** po polsku (Google SpeechRecognizer) – przycisk mikrofonu działa
   jak przełącznik i nasłuchuje bez przerwy, aż go wyłączysz,

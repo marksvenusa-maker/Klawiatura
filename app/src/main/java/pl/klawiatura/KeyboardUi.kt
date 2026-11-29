@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.text.TextUtils
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -42,7 +43,15 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
 
     val root = FrameLayout(context)
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val micStrip = View(context)
+    /** Pasek nad klawiszami: cienki gdy mikrofon wyłączony, z podglądem dyktowania gdy włączony. */
+    private val micBar = TextView(context).apply {
+        setSingleLine(true)
+        ellipsize = TextUtils.TruncateAt.START
+        gravity = Gravity.CENTER_VERTICAL
+        setTextColor(Palette.TEXT)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+    }
+    private var dictationPreview = ""
     private val keysContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val clipPanel = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -86,7 +95,7 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
 
     init {
         root.setBackgroundColor(Palette.BACKGROUND)
-        column.addView(micStrip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5f)))
+        column.addView(micBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5f)))
         column.addView(keysContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260f)))
         buildClipPanel()
         column.addView(clipPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260f)))
@@ -110,7 +119,9 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
         keysContainer.removeAllViews()
         keyViews.clear()
         val letters = if (fourRows) Layouts.lettersFourRows else Layouts.letters
-        val rows = if (showNumbers) listOf(Layouts.numbers) + letters else letters
+        val base = if (showNumbers) listOf(Layouts.numbers) + letters else letters
+        // Schowek zawsze w prawym górnym rogu (w rzędzie cyfr albo w pierwszym rzędzie liter).
+        val rows = listOf(base.first() + Key(KeyCode.CLIPBOARD)) + base.drop(1)
         for (row in rows) {
             val rowView = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (key in row) {
@@ -145,13 +156,18 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
     private fun cased(s: String) = if (shift != ShiftState.OFF) s.uppercase(polish) else s
 
     private fun refreshKeys() {
-        micStrip.setBackgroundColor(if (micActive) Palette.MIC_ACTIVE else Palette.MIC_STRIP_IDLE)
+        refreshMicBar()
         for (kv in keyViews) {
             val k = kv.key
             when (k.code) {
                 KeyCode.CHAR -> {
                     kv.label = cased(k.text)
-                    kv.hint = k.popup.firstOrNull()?.let { if (k.text[0].isLetter()) cased(it) else it }
+                    if (k.text[0].isLetter()) {
+                        kv.hint = k.popup.firstOrNull { it[0].isLetter() }?.let { cased(it) }
+                        kv.symbolHint = k.popup.firstOrNull { !it[0].isLetter() }
+                    } else {
+                        kv.hint = k.popup.firstOrNull()
+                    }
                 }
                 KeyCode.SHIFT -> {
                     kv.icon = drawable(
@@ -188,6 +204,27 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
                 KeyCode.CLIPBOARD -> kv.icon = drawable(R.drawable.ic_clipboard)
                 KeyCode.SPACER -> Unit
             }
+        }
+    }
+
+    fun setDictationPreview(text: String) {
+        dictationPreview = text
+        refreshMicBar()
+    }
+
+    private fun refreshMicBar() {
+        val lp = micBar.layoutParams
+        val h = if (micActive) dp(40f) else dp(5f)
+        if (lp.height != h) { lp.height = h; micBar.layoutParams = lp }
+        if (micActive) {
+            micBar.setBackgroundColor(Palette.MIC_ACTIVE)
+            micBar.setPadding(dp(12f), 0, dp(12f), 0)
+            micBar.text = if (dictationPreview.isBlank()) "🎤  Słucham… mów" else "🎤  $dictationPreview"
+        } else {
+            micBar.setBackgroundColor(Palette.MIC_STRIP_IDLE)
+            micBar.setPadding(0, 0, 0, 0)
+            micBar.text = ""
+            dictationPreview = ""
         }
     }
 

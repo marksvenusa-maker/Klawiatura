@@ -8,11 +8,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.InputType
 import android.text.TextUtils
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -46,10 +48,10 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     private var shift = ShiftState.OFF
     private var lastShiftTap = 0L
 
-    // Stan bieżącej wypowiedzi w dyktowaniu.
-    private var dictComposing = false
-    private var dictPrefix = ""
-    private var dictCapitalize = false
+    // Ostatni wynik częściowy dyktowania – widoczny w pasku klawiatury,
+    // do pola trafia dopiero jako gotowy tekst (bez setComposingText).
+    private var pendingPartial = ""
+    private val keyMap: KeyCharacterMap by lazy { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard(force = true) }
 
@@ -96,7 +98,6 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        dictComposing = false
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -114,7 +115,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        finishDictationSegment()
+        flushPendingDictation()
         super.onFinishInputView(finishingInput)
     }
 
@@ -157,51 +158,49 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     }
 
     private fun commitTyped(text: String, applyShift: Boolean) {
-        val ic = currentInputConnection ?: return
-        finishDictationSegment()
         val out = if (applyShift && shift != ShiftState.OFF) text.uppercase(polish) else text
-        ic.commitText(out, 1)
+        sendText(out)
         if (shift == ShiftState.ONCE) shift = ShiftState.OFF
         updateAutoShift()
     }
 
-    private fun backspace() {
-        val ic = currentInputConnection ?: return
-        finishDictationSegment()
-        val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) {
-            ic.commitText("", 1)
-        } else {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        }
-        updateAutoShift()
-    }
-
-    private fun enter() {
-        val ic = currentInputConnection ?: return
-        finishDictationSegment()
-        val info = currentInputEditorInfo
-        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        val noEnterAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        if (info != null && !noEnterAction &&
-            action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
-            ic.performEditorAction(action)
-        } else {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-        }
-        updateAutoShift()
-    }
-
     /**
-     * Ustawienie wysokości dotyczy układu z 3 rzędami liter (4 rzędy razem z dolnym).
-     * Przy 4 rzędach liter klawiatura rośnie o 1/4, żeby każdy klawisz miał tę samą wysokość.
+     * Wysyła tekst od razu, bez składania słowa (bez podkreślenia).
+     * Zwykle przez commitText; w trybie terminala (lub gdy pole nie obsługuje tekstu,
+     * TYPE_NULL) – jako zdarzenia klawiszy, jeśli dany znak da się tak wysłać.
      */
-    private fun keyboardHeightPx(): Int {
-        val screen = resources.displayMetrics.heightPixels
-        val rows = if (prefs.fourRows) 5 else 4
-        val px = screen * prefs.heightPercent / 100 * rows / 4
-        return px.coerceAtMost(screen * MAX_TOTAL_PERCENT / 100)
+    private fun sendText(text: String) {
+        val ic = currentInputConnection ?: return
+        if (useKeyEvents()) {
+            val events = keyMap.getEvents(text.toCharArray())
+            if (events != null) {
+                for (e in events) ic.sendKeyEvent(KeyEvent.changeFlags(e, e.flags or KEY_FLAGS))
+                return
+            }
+        }
+        ic.commitText(text, 1)
+    }
+
+    private fun useKeyEvents(): Boolean =
+        prefs.keyEventsMode || (currentInputEditorInfo?.inputType ?: 0) == InputType.TYPE_NULL
+
+    /** Prawdziwe naciśnięcie i puszczenie klawisza przez InputConnection.sendKeyEvent. */
+    private fun sendKey(keyCode: Int) {
+        val ic = currentInputConnection ?: return
+        val t = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KEY_FLAGS))
+        ic.sendKeyEvent(KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KEY_FLAGS))
+    }
+
+    private fun backspace() {
+        sendKey(KeyEvent.KEYCODE_DEL)
+        updateAutoShift()
+    }
+
+    /** Enter zawsze jako KEYCODE_ENTER – pola z akcją (Szukaj, Wyślij) same ją wykonują. */
+    private fun enter() {
+        sendKey(KeyEvent.KEYCODE_ENTER)
+        updateAutoShift()
     }
 
     private fun enterLabelFor(info: EditorInfo?): String? {
@@ -272,7 +271,6 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     override fun onClipPaste(entry: ClipEntry) {
         val ic = currentInputConnection ?: return
-        finishDictationSegment()
         ic.commitText(entry.text, 1)
         ui?.hideClipboard()
         updateAutoShift()
@@ -320,40 +318,36 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
-    private fun beginSegment(ic: InputConnection) {
-        if (dictComposing) return
-        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-        dictPrefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
-        dictCapitalize = shouldCapitalizeDictation(ic)
-        dictComposing = true
-    }
-
-    private fun format(text: String): String {
-        val t = text.trim()
-        val body = if (dictCapitalize) t.replaceFirstChar { it.titlecase(polish) } else t
-        return dictPrefix + body
-    }
-
     override fun onPartial(text: String) {
-        val ic = currentInputConnection ?: return
-        beginSegment(ic)
-        ic.setComposingText(format(text), 1)
+        pendingPartial = text
+        ui?.setDictationPreview(text)
     }
 
     override fun onFinal(text: String) {
-        val ic = currentInputConnection ?: return
-        beginSegment(ic)
-        ic.commitText(format(text), 1)
-        dictComposing = false
-        updateAutoShift()
+        pendingPartial = ""
+        ui?.setDictationPreview("")
+        commitDictation(text)
     }
 
-    override fun onSegmentEnd() = finishDictationSegment()
+    /** Sesja skończyła się bez wyniku końcowego – wstaw ostatni wynik częściowy. */
+    override fun onSegmentEnd() = flushPendingDictation()
 
-    private fun finishDictationSegment() {
-        if (!dictComposing) return
-        dictComposing = false
-        currentInputConnection?.finishComposingText()
+    private fun flushPendingDictation() {
+        val t = pendingPartial
+        pendingPartial = ""
+        ui?.setDictationPreview("")
+        if (t.isNotBlank()) commitDictation(t)
+    }
+
+    private fun commitDictation(raw: String) {
+        val ic = currentInputConnection ?: return
+        val t = raw.trim()
+        if (t.isEmpty()) return
+        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        val prefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        val body = if (shouldCapitalizeDictation(ic)) t.replaceFirstChar { it.titlecase(polish) } else t
+        sendText(prefix + body)
+        updateAutoShift()
     }
 
     private fun shouldCapitalizeDictation(ic: InputConnection): Boolean {
@@ -373,6 +367,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     companion object {
         private const val DOUBLE_TAP_MS = 400L
+        private const val KEY_FLAGS = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
         private const val MAX_TOTAL_PERCENT = 85
     }
 }

@@ -37,6 +37,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_FOUR_ROWS, true)
         set(v) = sp.edit().putBoolean(KEY_FOUR_ROWS, v).apply()
 
+    /** Tryb terminala: znaki wysyłane jako zdarzenia klawiszy zamiast commitText. */
+    var keyEventsMode: Boolean
+        get() = sp.getBoolean(KEY_KEY_EVENTS, false)
+        set(v) = sp.edit().putBoolean(KEY_KEY_EVENTS, v).apply()
+
     var micPermissionAsked: Boolean
         get() = sp.getBoolean(KEY_MIC_ASKED, false)
         set(v) = sp.edit().putBoolean(KEY_MIC_ASKED, v).apply()
@@ -49,6 +54,7 @@ class Prefs(context: Context) {
         private const val KEY_NUMBERS = "show_numbers"
         private const val KEY_MIC_ASKED = "mic_asked"
         private const val KEY_FOUR_ROWS = "four_rows"
+        private const val KEY_KEY_EVENTS = "key_events_mode"
 
         const val MIN_HEIGHT = 25
         const val MAX_HEIGHT = 70

@@ -38,6 +38,18 @@
             style="@style/BodyText"
             android:text="Włączone: 7 liter w rzędzie zamiast 10. Klawisze zachowują tę samą wysokość, więc cała klawiatura jest o 1/4 wyższa." />
 
+        <!-- Terminale -->
+        <TextView style="@style/SectionTitle" android:text="Tryb terminala" />
+        <Switch
+            android:id="@+id/keyEventsSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="Wysyłaj znaki jako naciśnięcia klawiszy"
+            android:textSize="17sp" />
+        <TextView
+            style="@style/BodyText"
+            android:text="Włącz, jeśli w jakiejś aplikacji (np. terminal w przeglądarce) klawiatura nic nie wpisuje. Litery bez polskich znaków idą wtedy jako prawdziwe klawisze; polskie znaki i dyktowanie nadal jako tekst." />
+
         <!-- Wygląd -->
         <TextView style="@style/SectionTitle" android:text="Wysokość klawiatury" />
         <TextView android:id="@+id/heightLabel" style="@style/BodyText" />
@@ -102,6 +114,6 @@
         <TextView
             style="@style/BodyText"
             android:layout_marginTop="16dp"
-            android:text="Wskazówki: przytrzymaj literę (a, c, e, l, n, o, s, z), aby wpisać polski znak – przesuń palec, by wybrać inny wariant. Przytrzymaj spację, aby zmienić klawiaturę. Przytrzymaj kropkę lub przecinek, aby wpisać inne znaki." />
+            android:text="Wskazówki: przytrzymaj literę (a, c, e, l, n, o, s, z), aby wpisać polski znak – przesuń palec, by wybrać inny wariant. Przytrzymaj spację, aby zmienić klawiaturę. Przytrzymaj kropkę lub przecinek, aby wpisać inne znaki. Żółte znaki w lewym górnym rogu liter (np. minus pod „m”, plus pod „p”, = pod „r”) też są pod przytrzymaniem." />
     </LinearLayout>
 </ScrollView>

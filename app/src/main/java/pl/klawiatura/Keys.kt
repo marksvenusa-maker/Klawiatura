@@ -23,11 +23,23 @@ object Layouts {
         c("6", "+"), c("7", "="), c("8", "*"), c("9", "("), c("0", ")"),
     )
 
+    // Litery: najpierw polski znak, potem symbol (wszystko pod przytrzymaniem).
+    // Skojarzenia: m=minus, p=plus, r=równa się, x=razy, d=dzielenie, o=procent,
+    // k/l = nawiasy, v/b = mniejsze/większe.
+    private val Q = c("q"); private val W = c("w"); private val E = c("e", "ę"); private val R = c("r", "=")
+    private val T = c("t"); private val Y = c("y"); private val U = c("u"); private val I = c("i")
+    private val O = c("o", "ó", "%"); private val P = c("p", "+")
+    private val A = c("a", "ą"); private val S = c("s", "ś"); private val D = c("d", "/", "÷", ":")
+    private val F = c("f"); private val G = c("g"); private val H = c("h"); private val J = c("j")
+    private val K = c("k", "("); private val L = c("l", "ł", ")")
+    private val Z = c("z", "ż", "ź"); private val X = c("x", "*", "×"); private val C = c("c", "ć")
+    private val V = c("v", "<"); private val B = c("b", ">"); private val N = c("n", "ń")
+    private val M = c("m", "-", "_")
+
     private val bottomRow: List<Key> = listOf(
         Key(KeyCode.NUMBERS, "123", weight = 1.3f),
-        Key(KeyCode.CLIPBOARD, weight = 1.2f),
         c(",", "?", "!", "'", "\"", "-", "@"),
-        Key(KeyCode.SPACE, weight = 3.6f),
+        Key(KeyCode.SPACE, weight = 4.6f),
         c(".", "?", "!", ":", ";", "-", "/"),
         Key(KeyCode.MIC, weight = 1.4f),
         Key(KeyCode.ENTER, weight = 1.6f),
@@ -35,12 +47,12 @@ object Layouts {
 
     /** Wersja 2: litery w 4 rzędach (7/7/7/5) – szersze klawisze, kolejność QWERTY. */
     val lettersFourRows: List<List<Key>> = listOf(
-        listOf(c("q"), c("w"), c("e", "ę"), c("r"), c("t"), c("y"), c("u")),
-        listOf(c("i"), c("o", "ó"), c("p"), c("a", "ą"), c("s", "ś"), c("d"), c("f")),
-        listOf(c("g"), c("h"), c("j"), c("k"), c("l", "ł"), c("z", "ż", "ź"), c("x")),
+        listOf(Q, W, E, R, T, Y, U),
+        listOf(I, O, P, A, S, D, F),
+        listOf(G, H, J, K, L, Z, X),
         listOf(
             Key(KeyCode.SHIFT, weight = 1.5f),
-            c("c", "ć"), c("v"), c("b"), c("n", "ń"), c("m"),
+            C, V, B, N, M,
             Key(KeyCode.BACKSPACE, weight = 1.5f),
         ),
         bottomRow,
@@ -48,19 +60,15 @@ object Layouts {
 
     /** Wersja 1: klasyczne 3 rzędy liter. */
     val letters: List<List<Key>> = listOf(
-        listOf(
-            c("q"), c("w"), c("e", "ę"), c("r"), c("t"),
-            c("y"), c("u"), c("i"), c("o", "ó"), c("p"),
-        ),
+        listOf(Q, W, E, R, T, Y, U, I, O, P),
         listOf(
             Key(KeyCode.SPACER, weight = 0.5f),
-            c("a", "ą"), c("s", "ś"), c("d"), c("f"), c("g"),
-            c("h"), c("j"), c("k"), c("l", "ł"),
+            A, S, D, F, G, H, J, K, L,
             Key(KeyCode.SPACER, weight = 0.5f),
         ),
         listOf(
             Key(KeyCode.SHIFT, weight = 1.5f),
-            c("z", "ż", "ź"), c("x"), c("c", "ć"), c("v"), c("b"), c("n", "ń"), c("m"),
+            Z, X, C, V, B, N, M,
             Key(KeyCode.BACKSPACE, weight = 1.5f),
         ),
         bottomRow,

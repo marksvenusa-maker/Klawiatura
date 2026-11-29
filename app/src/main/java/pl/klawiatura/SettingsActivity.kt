@@ -142,6 +142,9 @@ class SettingsActivity : Activity() {
         val sw = findViewById<Switch>(R.id.fourRowsSwitch)
         sw.isChecked = prefs.fourRows
         sw.setOnCheckedChangeListener { _, checked -> prefs.fourRows = checked }
+        val term = findViewById<Switch>(R.id.keyEventsSwitch)
+        term.isChecked = prefs.keyEventsMode
+        term.setOnCheckedChangeListener { _, checked -> prefs.keyEventsMode = checked }
     }
 
     private fun setupHeight() {

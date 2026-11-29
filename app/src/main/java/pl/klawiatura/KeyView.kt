@@ -22,6 +22,7 @@ object Palette {
     val MIC_ACTIVE = Color.parseColor("#E53935")
     val MIC_STRIP_IDLE = Color.parseColor("#2A2D33")
     val POPUP = Color.parseColor("#50555F")
+    val SYMBOL_HINT = Color.parseColor("#F2B84B")
 }
 
 /** Pojedynczy, rysowany ręcznie klawisz (duży napis + mała podpowiedź polskiego znaku). */
@@ -31,6 +32,9 @@ class KeyView(context: Context, val key: Key) : View(context) {
     var label: String = ""
         set(v) { field = v; invalidate() }
     var hint: String? = null
+        set(v) { field = v; invalidate() }
+    /** Symbol dostępny pod przytrzymaniem (np. minus) – rysowany w lewym górnym rogu. */
+    var symbolHint: String? = null
         set(v) { field = v; invalidate() }
     var icon: Drawable? = null
         set(v) { field = v?.mutate()?.apply { setTint(Palette.TEXT) }; invalidate() }
@@ -67,6 +71,10 @@ class KeyView(context: Context, val key: Key) : View(context) {
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Palette.HINT
         textAlign = Paint.Align.RIGHT
+    }
+    private val symbolPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Palette.SYMBOL_HINT
+        textAlign = Paint.Align.LEFT
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -110,6 +118,11 @@ class KeyView(context: Context, val key: Key) : View(context) {
         hint?.let { h ->
             hintPaint.textSize = rect.height() * 0.24f
             canvas.drawText(h, rect.right - 6f * density, rect.top + hintPaint.textSize + 2f * density, hintPaint)
+        }
+
+        symbolHint?.let { h ->
+            symbolPaint.textSize = rect.height() * 0.24f
+            canvas.drawText(h, rect.left + 6f * density, rect.top + symbolPaint.textSize + 2f * density, symbolPaint)
         }
     }
 }
