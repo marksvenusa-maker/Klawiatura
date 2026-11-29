@@ -203,6 +203,17 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         updateAutoShift()
     }
 
+    /**
+     * Ustawienie wysokości dotyczy układu z 3 rzędami liter (4 rzędy razem z dolnym).
+     * Przy 4 rzędach liter klawiatura rośnie o 1/4, żeby każdy klawisz miał tę samą wysokość.
+     */
+    private fun keyboardHeightPx(): Int {
+        val screen = resources.displayMetrics.heightPixels
+        val rows = if (prefs.fourRows) 5 else 4
+        val px = screen * prefs.heightPercent / 100 * rows / 4
+        return px.coerceAtMost(screen * MAX_TOTAL_PERCENT / 100)
+    }
+
     private fun enterLabelFor(info: EditorInfo?): String? {
         info ?: return null
         if ((info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) return null
