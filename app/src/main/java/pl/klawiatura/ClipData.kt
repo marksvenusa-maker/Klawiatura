@@ -22,14 +22,29 @@ data class ClipEntry(
     val pinned: Boolean = false,
 )
 
+/**
+ * Wpis na liście: tylko początek tekstu. Cały tekst czyta [ClipRepository.fullText],
+ * bo Android nie odczyta z bazy wiersza większego niż 2 MB (klawiatura by się zamknęła).
+ */
+data class ClipItem(
+    val id: Long,
+    val preview: String,
+    val createdAt: Long,
+    val pinned: Boolean,
+)
+
 @Dao
 abstract class ClipDao {
     /** Przypięte zawsze na górze, potem od najnowszych. */
-    @Query("SELECT * FROM clips ORDER BY pinned DESC, createdAt DESC")
-    abstract fun observeAll(): Flow<List<ClipEntry>>
+    @Query("SELECT id, substr(text, 1, 501) AS preview, createdAt, pinned FROM clips ORDER BY pinned DESC, createdAt DESC")
+    abstract fun observeAll(): Flow<List<ClipItem>>
 
-    @Query("SELECT * FROM clips WHERE text = :text LIMIT 1")
-    abstract suspend fun findByText(text: String): ClipEntry?
+    /** Fragment tekstu: [count] znaków od znaku [start] (liczonego od 1). Null, gdy wpisu już nie ma. */
+    @Query("SELECT substr(text, :start, :count) FROM clips WHERE id = :id")
+    abstract suspend fun textPart(id: Long, start: Int, count: Int): String?
+
+    @Query("SELECT id FROM clips WHERE text = :text LIMIT 1")
+    abstract suspend fun findIdByText(text: String): Long?
 
     @Insert
     abstract suspend fun insert(entry: ClipEntry): Long
@@ -62,8 +77,8 @@ abstract class ClipDao {
     /** Dodaje tekst; jeśli już istnieje, przenosi go na górę (bez duplikatów). */
     @Transaction
     open suspend fun addOrBump(text: String, time: Long, limit: Int) {
-        val existing = findByText(text)
-        if (existing != null) touch(existing.id, time)
+        val existing = findIdByText(text)
+        if (existing != null) touch(existing, time)
         else insert(ClipEntry(text = text, createdAt = time))
         trim(limit)
     }
@@ -98,12 +113,25 @@ abstract class AppDatabase : RoomDatabase() {
 class ClipRepository(context: Context) {
     private val dao = AppDatabase.get(context).clipDao()
 
-    fun observe(): Flow<List<ClipEntry>> = dao.observeAll()
+    fun observe(): Flow<List<ClipItem>> = dao.observeAll()
 
     suspend fun add(text: String, limit: Int) {
         if (text.isBlank()) return
-        val stored = if (text.length > MAX_TEXT_LENGTH) text.substring(0, MAX_TEXT_LENGTH) else text
-        dao.addOrBump(stored, System.currentTimeMillis(), limit)
+        // Znak o kodzie 0 kończyłby tekst w bazie, więc reszta byłaby nie do odczytania
+        dao.addOrBump(text.replace("\u0000", ""), System.currentTimeMillis(), limit)
+    }
+
+    /** Cały tekst wpisu, bez względu na długość. Null, gdy wpisu już nie ma. */
+    suspend fun fullText(id: Long): String? {
+        val out = StringBuilder()
+        var start = 1
+        while (true) {
+            val part = dao.textPart(id, start, READ_PART) ?: return null
+            out.append(part)
+            // Baza liczy emoji jako jeden znak, a Kotlin jako dwa
+            if (part.codePointCount(0, part.length) < READ_PART) return out.toString()
+            start += READ_PART
+        }
     }
 
     suspend fun setPinned(id: Long, pinned: Boolean, limit: Int) {
@@ -118,6 +146,6 @@ class ClipRepository(context: Context) {
     suspend fun pinnedCount() = dao.pinnedCount()
 
     companion object {
-        private const val MAX_TEXT_LENGTH = 200_000
+        private const val READ_PART = 100_000
     }
 }

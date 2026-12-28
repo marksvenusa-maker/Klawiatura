@@ -31,9 +31,9 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
         fun onPopupText(text: String)
         fun onFeedback()
         fun onSpaceLongPress()
-        fun onClipPaste(entry: ClipEntry)
-        fun onClipTogglePin(entry: ClipEntry)
-        fun onClipDelete(entry: ClipEntry)
+        fun onClipPaste(item: ClipItem)
+        fun onClipTogglePin(item: ClipItem)
+        fun onClipDelete(item: ClipItem)
     }
 
     private val density = context.resources.displayMetrics.density
@@ -61,9 +61,9 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
     private val clipEmpty = TextView(context)
     private val clipList = RecyclerView(context)
     private val clipAdapter = ClipAdapter(object : ClipAdapter.Callbacks {
-        override fun onPaste(entry: ClipEntry) = listener.onClipPaste(entry)
-        override fun onTogglePin(entry: ClipEntry) = listener.onClipTogglePin(entry)
-        override fun onDelete(entry: ClipEntry) = listener.onClipDelete(entry)
+        override fun onPaste(item: ClipItem) = listener.onClipPaste(item)
+        override fun onTogglePin(item: ClipItem) = listener.onClipTogglePin(item)
+        override fun onDelete(item: ClipItem) = listener.onClipDelete(item)
         override fun onFeedback() = listener.onFeedback()
     })
 
@@ -415,7 +415,7 @@ class KeyboardUi(private val context: Context, private val listener: Listener) {
         setClips(emptyList())
     }
 
-    fun setClips(list: List<ClipEntry>) {
+    fun setClips(list: List<ClipItem>) {
         clipAdapter.submitList(list)
         clipEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         val pinned = list.count { it.pinned }

@@ -10,12 +10,12 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 /** Lista wpisów schowka: dotknięcie wkleja, przytrzymanie pokazuje opcje. */
-class ClipAdapter(private val cb: Callbacks) : ListAdapter<ClipEntry, ClipAdapter.Holder>(Diff) {
+class ClipAdapter(private val cb: Callbacks) : ListAdapter<ClipItem, ClipAdapter.Holder>(Diff) {
 
     interface Callbacks {
-        fun onPaste(entry: ClipEntry)
-        fun onTogglePin(entry: ClipEntry)
-        fun onDelete(entry: ClipEntry)
+        fun onPaste(item: ClipItem)
+        fun onTogglePin(item: ClipItem)
+        fun onDelete(item: ClipItem)
         fun onFeedback()
     }
 
@@ -35,7 +35,7 @@ class ClipAdapter(private val cb: Callbacks) : ListAdapter<ClipEntry, ClipAdapte
 
     override fun onBindViewHolder(h: Holder, position: Int) {
         val e = getItem(position)
-        h.text.text = preview(e.text)
+        h.text.text = preview(e.preview)
         h.pin.visibility = if (e.pinned) View.VISIBLE else View.GONE
         h.itemView.setBackgroundResource(
             if (e.pinned) R.drawable.clip_item_pinned_bg else R.drawable.clip_item_bg
@@ -74,9 +74,9 @@ class ClipAdapter(private val cb: Callbacks) : ListAdapter<ClipEntry, ClipAdapte
         return s.trim()
     }
 
-    private object Diff : DiffUtil.ItemCallback<ClipEntry>() {
-        override fun areItemsTheSame(a: ClipEntry, b: ClipEntry) = a.id == b.id
-        override fun areContentsTheSame(a: ClipEntry, b: ClipEntry) = a == b
+    private object Diff : DiffUtil.ItemCallback<ClipItem>() {
+        override fun areItemsTheSame(a: ClipItem, b: ClipItem) = a.id == b.id
+        override fun areContentsTheSame(a: ClipItem, b: ClipItem) = a == b
     }
 
     companion object {

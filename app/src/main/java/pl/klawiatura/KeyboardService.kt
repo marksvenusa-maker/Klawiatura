@@ -26,8 +26,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Callback {
@@ -42,7 +46,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     private var vibrator: Vibrator? = null
 
     private var ui: KeyboardUi? = null
-    private var clips: List<ClipEntry> = emptyList()
+    private var clips: List<ClipItem> = emptyList()
     private var lastCapturedClip: String? = null
 
     private var shift = ShiftState.OFF
@@ -52,6 +56,8 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     // do pola trafia dopiero jako gotowy tekst (bez setComposingText).
     private var pendingPartial = ""
     private val keyMap: KeyCharacterMap by lazy { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
+
+    private val pasteMutex = Mutex()
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard(force = true) }
 
@@ -280,20 +286,61 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         scope.launch { repo.add(text, limit) }
     }
 
-    override fun onClipPaste(entry: ClipEntry) {
-        val ic = currentInputConnection ?: return
-        ic.commitText(entry.text, 1)
+    override fun onClipPaste(item: ClipItem) {
+        val field = currentField() ?: return
         ui?.hideClipboard()
-        updateAutoShift()
+        scope.launch {
+            // Drugie wklejenie czeka na koniec pierwszego, żeby teksty się nie wymieszały
+            pasteMutex.withLock {
+                val text = repo.fullText(item.id)
+                if (text != null && !paste(text, field)) {
+                    Toast.makeText(this@KeyboardService, "Nie udało się wkleić całego tekstu", Toast.LENGTH_LONG).show()
+                }
+            }
+            updateAutoShift()
+        }
     }
 
-    override fun onClipTogglePin(entry: ClipEntry) {
+    /** Pole, w którym jest kursor. Null, gdy klawiatura nie ma do czego pisać. */
+    private fun currentField(): Pair<String?, Int>? {
+        currentInputConnection ?: return null
+        return currentInputEditorInfo?.let { it.packageName to it.fieldId }
+    }
+
+    /** Długi tekst idzie po kawałku, bo Android przekazuje aplikacji najwyżej około 1 MB naraz. */
+    private suspend fun paste(text: String, field: Pair<String?, Int>): Boolean {
+        var start = 0
+        while (start < text.length) {
+            var end = minOf(start + PASTE_PART, text.length)
+            // Nie rozcinamy emoji na pół
+            if (end < text.length && text[end - 1].isHighSurrogate()) end--
+            if (!pastePart(text.substring(start, end), field, last = end == text.length)) return false
+            start = end
+        }
+        return true
+    }
+
+    private suspend fun pastePart(part: String, field: Pair<String?, Int>, last: Boolean): Boolean {
+        repeat(PASTE_TRIES) {
+            if (currentField() != field) return false // użytkownik przeszedł gdzie indziej
+            val ic = currentInputConnection ?: return false
+            if (ic.commitText(part, 1)) {
+                // Odpowiedź na pytanie o tekst przychodzi dopiero, gdy aplikacja przyjmie ten kawałek
+                if (!last) withContext(Dispatchers.Default) { ic.getTextBeforeCursor(1, 0) }
+                return true
+            }
+            delay(PASTE_RETRY_MS)
+        }
+        return false
+    }
+
+    override fun onClipTogglePin(item: ClipItem) {
         val limit = prefs.clipLimit
-        scope.launch { repo.setPinned(entry.id, !entry.pinned, limit) }
+        scope.launch { repo.setPinned(item.id, !item.pinned, limit) }
     }
 
-    override fun onClipDelete(entry: ClipEntry) {
-        scope.launch { repo.delete(entry.id) }
+    override fun onClipDelete(item: ClipItem) {
+        scope.launch { repo.delete(item.id) }
     }
 
     // ----------------------------------------------------------- dyktowanie
@@ -380,5 +427,8 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         private const val DOUBLE_TAP_MS = 400L
         private const val KEY_FLAGS = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
         private const val MAX_TOTAL_PERCENT = 85
+        private const val PASTE_PART = 50_000
+        private const val PASTE_TRIES = 20
+        private const val PASTE_RETRY_MS = 100L
     }
 }
