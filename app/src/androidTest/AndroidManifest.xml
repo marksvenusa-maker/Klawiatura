@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="pl.klawiatura.ObcePole"
+            android:exported="true"
+            android:label="Obca aplikacja"
+            android:theme="@android:style/Theme.Material.Light"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+    </application>
+</manifest>

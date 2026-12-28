@@ -2,6 +2,8 @@ name: Zbuduj APK
 
 on:
   push:
+    # Gałęzie testowe nie podmieniają wydania
+    branches-ignore: ["test/**"]
   workflow_dispatch:
 
 permissions:
