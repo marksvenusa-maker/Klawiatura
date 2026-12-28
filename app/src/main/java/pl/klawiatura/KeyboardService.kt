@@ -428,7 +428,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         private const val KEY_FLAGS = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
         private const val MAX_TOTAL_PERCENT = 85
         private const val PASTE_PART = 50_000
-        private const val PASTE_TRIES = 20
+        private const val PASTE_TRIES = 100
         private const val PASTE_RETRY_MS = 100L
     }
 }
