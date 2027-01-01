@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -51,6 +53,8 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     private var shift = ShiftState.OFF
     private var lastShiftTap = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val capsCheck = Runnable { updateAutoShift() }
 
     // Ostatni wynik częściowy dyktowania – widoczny w pasku klawiatury,
     // do pola trafia dopiero jako gotowy tekst (bez setComposingText).
@@ -83,6 +87,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         dictation.stop()
         clipboard.removePrimaryClipChangedListener(clipListener)
         ui?.release()
@@ -164,10 +169,22 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     }
 
     private fun commitTyped(text: String, applyShift: Boolean) {
+        mainHandler.removeCallbacks(capsCheck)
         val out = if (applyShift && shift != ShiftState.OFF) text.uppercase(polish) else text
         sendText(out)
-        if (shift == ShiftState.ONCE) shift = ShiftState.OFF
-        updateAutoShift()
+        if (shift != ShiftState.LOCKED) shift = ShiftState.OFF
+        ui?.shift = shift
+        // Po literze w środku słowa nie pytamy aplikacji o początek zdania: część aplikacji
+        // (Chrome, Claude) odpowiada jeszcze starym stanem i druga litera też była wielka.
+        // Pytamy tylko po spacji / znaku końca zdania, z małym opóźnieniem.
+        val last = out.lastOrNull()
+        if (last != null && (last.isWhitespace() || last in ".!?")) scheduleAutoShift()
+    }
+
+    /** Sprawdza początek zdania chwilę później, gdy aplikacja już przyjęła wpisany tekst. */
+    private fun scheduleAutoShift() {
+        mainHandler.removeCallbacks(capsCheck)
+        mainHandler.postDelayed(capsCheck, CAPS_CHECK_DELAY_MS)
     }
 
     /**
@@ -200,13 +217,13 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     private fun backspace() {
         sendKey(KeyEvent.KEYCODE_DEL)
-        updateAutoShift()
+        scheduleAutoShift()
     }
 
     /** Enter zawsze jako KEYCODE_ENTER – pola z akcją (Szukaj, Wyślij) same ją wykonują. */
     private fun enter() {
         sendKey(KeyEvent.KEYCODE_ENTER)
-        updateAutoShift()
+        scheduleAutoShift()
     }
 
     /**
@@ -234,6 +251,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
     }
 
     private fun toggleShift() {
+        mainHandler.removeCallbacks(capsCheck)
         val now = System.currentTimeMillis()
         shift = when (shift) {
             ShiftState.OFF -> ShiftState.ONCE
@@ -297,7 +315,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
                     Toast.makeText(this@KeyboardService, "Nie udało się wkleić całego tekstu", Toast.LENGTH_LONG).show()
                 }
             }
-            updateAutoShift()
+            scheduleAutoShift()
         }
     }
 
@@ -405,7 +423,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
         val prefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
         val body = if (shouldCapitalizeDictation(ic)) t.replaceFirstChar { it.titlecase(polish) } else t
         sendText(prefix + body)
-        updateAutoShift()
+        scheduleAutoShift()
     }
 
     private fun shouldCapitalizeDictation(ic: InputConnection): Boolean {
@@ -425,6 +443,7 @@ class KeyboardService : InputMethodService(), KeyboardUi.Listener, Dictation.Cal
 
     companion object {
         private const val DOUBLE_TAP_MS = 400L
+        private const val CAPS_CHECK_DELAY_MS = 80L
         private const val KEY_FLAGS = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
         private const val MAX_TOTAL_PERCENT = 85
         private const val PASTE_PART = 50_000
